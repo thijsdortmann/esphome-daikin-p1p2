@@ -3,6 +3,8 @@
 # Every value under daikin_p1p2 is optional: drop one with `key: !remove` in the
 # device YAML (see firmware/README.md "Packages").
 substitutions:
+  # Version of the component. Set it to the same ref as your packages to pin both.
+  p1p2_ref: main
   p1p2_rx_pin: "33"
   p1p2_tx_pin: "32"
   p1p2_tx_enable_pin: "4"
@@ -11,7 +13,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/thijsdortmann/esphome-daikin-p1p2
-      ref: main
+      ref: ${p1p2_ref}
       path: firmware/components
     components: [daikin_p1p2]
 

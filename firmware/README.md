@@ -22,6 +22,16 @@ daikin_p1p2:
     name: "Flow"
 ```
 
+To stay on one version, set the same tag or commit twice:
+
+```yaml
+substitutions:
+  p1p2_ref: <commit>      # the component
+packages:
+  p1p2:
+    ref: <commit>         # the packages
+```
+
 "MMI" below is the display on the indoor unit. It is the only master on the bus:
 everyone else only answers.
 
