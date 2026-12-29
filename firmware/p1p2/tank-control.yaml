@@ -1,0 +1,70 @@
+# daikin_p1p2 tank control package: DHW setpoint writes from F0 for a unit with a
+# tank, and DHW on/off. In daily use on a Multi+ tank (CKHWS230). Needs TX enable
+# (RST) wired. Do not combine with transmit.yaml or madoka.yaml.
+#
+# No real room sensor, no climate entity, no HomeHub.
+daikin_p1p2:
+  tx_enable: true
+  # Nothing is sent after flashing until "P1P2 transmit allowed" is switched on.
+  tx_start_off: true
+  tx_address: 0xF0
+  dhw_writes: true
+  # As a LAN adapter at F0, the role P1P2MQTT and budulinek take when F0 is free.
+  # At F1 the tank takes whatever answers as a room thermostat and raises a room
+  # sensor error without a room temperature.
+  aux_type: lan_adapter
+  # Setpoint writes only: don't write MMI pushes back like a Madoka.
+  echo_pushes: false
+  # Timing like P1P2MQTT: 100 ms after a poll, 30 ms otherwise; claim after the
+  # default 6 unanswered polls and 30 s.
+  reply_delay: 30ms
+  poll_reply_delay: 100ms
+  tx_replies:
+    name: "P1P2 TX replies"
+  tx_errors:
+    name: "P1P2 TX errors"
+
+number:
+  # Shows what the MMI asks the tank for (000010 byte 18), so an unconfirmed
+  # write is visible as an unchanged value.
+  - platform: template
+    name: "DHW setpoint target"
+    icon: mdi:water-thermometer
+    unit_of_measurement: °C
+    min_value: 30
+    max_value: 52
+    step: 1
+    mode: box
+    update_interval: 10s
+    lambda: return id(p1p2).requested_dhw_setpoint();
+    set_action:
+      - lambda: id(p1p2).set_dhw_setpoint(x);
+
+switch:
+  # DHW on/off (35/0040). Off only stops the tank; "on" is never blocked by the
+  # write limits. Shows what the MMI asks for (000010 byte 2 bit 0).
+  - platform: template
+    name: "DHW enabled"
+    icon: mdi:water-boiler
+    restore_mode: DISABLED
+    lambda: |-
+      const int v = id(p1p2).requested_dhw_on();
+      if (v < 0)
+        return {};
+      return v == 1;
+    turn_on_action:
+      - lambda: id(p1p2).set_dhw_on(true);
+    turn_off_action:
+      - lambda: id(p1p2).set_dhw_on(false);
+
+  # Kill switch, as in transmit.yaml.
+  - platform: template
+    name: "P1P2 transmit allowed"
+    entity_category: config
+    icon: mdi:transmission-tower-export
+    restore_mode: DISABLED
+    lambda: return id(p1p2).is_tx_allowed();
+    turn_on_action:
+      - lambda: id(p1p2).set_tx_allowed(true);
+    turn_off_action:
+      - lambda: id(p1p2).set_tx_allowed(false);

@@ -1,0 +1,72 @@
+# Daikin Altherma 3: takes the place of the Madoka room thermostat (F1) and acts
+# as a Daikin HomeHub (F2) for Smart Grid. THIS TRANSMITS on the heat pump's bus.
+# Run altherma-listen-only.yaml first and read "Replacing the Madoka" in
+# firmware/README.md. Leave out homehub.yaml if you don't need Smart Grid.
+
+substitutions:
+  p1p2_rx_pin: "33"
+  p1p2_tx_pin: "32"
+  p1p2_tx_enable_pin: "4"
+
+packages:
+  p1p2:
+    url: https://github.com/thijsdortmann/esphome-daikin-p1p2
+    ref: main
+    files:
+      - firmware/p1p2/base.yaml
+      - firmware/p1p2/transmit.yaml
+      - firmware/p1p2/madoka.yaml
+      - firmware/p1p2/homehub.yaml
+
+esphome:
+  name: altherma-p1p2
+  friendly_name: Altherma P1P2
+
+esp32:
+  board: esp32-poe-iso
+  framework:
+    type: esp-idf
+
+ethernet:
+  type: LAN8720
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  clk:
+    pin: GPIO17
+    mode: CLK_OUT
+  phy_addr: 0
+  power_pin: GPIO12
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# Room temperature sources from Home Assistant, best first.
+sensor:
+  - platform: homeassistant
+    id: room_t_1
+    entity_id: sensor.living_room_temperature
+    internal: true
+  - platform: homeassistant
+    id: room_t_2
+    entity_id: sensor.hallway_temperature
+    internal: true
+
+daikin_p1p2:
+  room_temperature_sources:
+    - sensor: room_t_1
+      label: Living room
+      max_age: 30min     # reports every few minutes
+    - sensor: room_t_2   # only reports changes, so no max_age
+      label: Hallway
+      offset: -0.3
+  # Used when no source is usable (heating only).
+  room_temperature_fallback:
+    idle_below_setpoint: 1.0
+    running_below_setpoint: 0.5

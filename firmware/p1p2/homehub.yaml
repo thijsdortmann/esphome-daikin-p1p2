@@ -1,0 +1,95 @@
+# daikin_p1p2 HomeHub package: answers at F2 as a Daikin HomeHub (EKRHH), next
+# to the Madoka emulation at F1, for Smart Grid. Use together with
+# transmit.yaml and madoka.yaml.
+#
+# The MMI only polls F2 after installer menu 9 > Daikin HomeHub > Add Daikin
+# HomeHub; use case Modbus, Smart Grid support =
+# Modbus control, [D-01] = 0 (3 = wired SG contacts, which blocks the HomeHub).
+# Replies are the HomeHub's (P1P2MQTT issue #69 logs). Smart Grid works like a
+# HomeHub: the board keeps a wanted state (mode + power limit) and sends the
+# HomeHub's full 17-value block when the MMI's state differs (at most every
+# 10 s, again after an MMI restart, once at boot). Not part of the write budget.
+# The board starts in free running / 20 kW after a reboot.
+daikin_p1p2:
+  homehub_address: 0xF2
+  # What the MMI tells the HomeHub (36/00A8, 00A9): the unit's electrical power
+  # and heat output, each an average over ~4 min, sent when it changes. Match
+  # the kWh counters and ESPAltherma. Briefly 0 while
+  # the MMI resyncs F2 (after its own or the board's restart).
+  electrical_power:
+    name: "Electrical power"
+    id: p1p2_electrical_power
+  heat_output:
+    name: "Heat output"
+    id: p1p2_heat_output
+    icon: mdi:heat-wave
+
+sensor:
+  # Heat output / electrical power of the same ~4-min window; unknown while the
+  # compressor is off (0-11 W standby).
+  - platform: template
+    name: "COP"
+    icon: mdi:heat-pump
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 30s
+    lambda: |-
+      const float p = id(p1p2_electrical_power).state;
+      const float q = id(p1p2_heat_output).state;
+      if (std::isnan(p) || std::isnan(q) || p < 100.0f)
+        return NAN;
+      return q / p;
+
+select:
+  - platform: template
+    name: "Smart Grid mode"
+    icon: mdi:transmission-tower
+    options:
+      - "Free running"
+      - "Forced off"
+      - "Recommended on"
+      - "Forced on"
+    update_interval: 5s
+    lambda: |-
+      static const char *const OPTS[] = {"Free running", "Forced off", "Recommended on", "Forced on"};
+      const uint8_t m = id(p1p2).sg_mode();
+      return std::string(OPTS[m < 4 ? m : 0]);
+    set_action:
+      - lambda: |-
+          static const char *const OPTS[] = {"Free running", "Forced off", "Recommended on", "Forced on"};
+          for (uint8_t i = 0; i < 4; i++)
+            if (x == OPTS[i])
+              id(p1p2).set_sg_mode(i);
+
+number:
+  # General power limit (0094) in every mode except forced off (always 0 kW).
+  - platform: template
+    name: "Smart Grid power limit"
+    icon: mdi:flash
+    unit_of_measurement: kW
+    min_value: 0
+    max_value: 20
+    step: 0.5
+    mode: box
+    update_interval: 5s
+    lambda: return id(p1p2).sg_power_limit();
+    set_action:
+      - lambda: id(p1p2).set_sg_power_limit(x);
+
+api:
+  actions:
+    # Same as the entities above, for automations.
+    # Smart Grid mode: 0 free running, 1 forced off, 2 recommended on, 3 forced on.
+    - action: p1p2_set_sg_mode
+      variables:
+        mode: int
+      then:
+        - lambda: |-
+            id(p1p2).set_sg_mode(mode < 0 || mode > 3 ? 255 : mode);
+    # General power limit in kW, 0.5 kW steps, 20 = no limit.
+    - action: p1p2_set_power_limit
+      variables:
+        kw: float
+      then:
+        - lambda: |-
+            id(p1p2).set_sg_power_limit(kw);

@@ -1,0 +1,138 @@
+# daikin_p1p2 DHW COP package (estimate), for a unit with a tank. The tank's MMI
+# gives F0 no power or heat figures (only a HomeHub gets those), so this
+# calculates them from the bus values:
+#   heat into the tank = water flow x (water after the backup heater - return water)
+#   electricity        = compressor power + backup heater power (400016)
+# UNVERIFIED: the two temperature sensors may have an offset (on
+# a Multi+ about 0.9-1.1 K is possible). Set
+# p1p2_cop_delta_offset once a pump-only run or the kWh counters give it. Needs
+# base.yaml and dhw.yaml.
+
+substitutions:
+  # Added to (outlet - return), K. 0 = the sensors as they are.
+  p1p2_cop_delta_offset: "0.0"
+  # Measured against separate energy meters on one Multi+: the bus reads low.
+  p1p2_cop_compressor_factor: "1.04"
+  p1p2_cop_heater_factor: "1.12"
+
+daikin_p1p2:
+  flow:
+    id: p1p2_dhw_flow
+  leaving_water_temperature:
+    id: p1p2_dhw_out
+  return_water_temperature:
+    id: p1p2_dhw_return
+  compressor_power:
+    id: p1p2_dhw_comp
+  backup_heater_power:
+    id: p1p2_dhw_buh
+  dhw_active:
+    id: p1p2_dhw_active
+
+globals:
+  - id: p1p2_cop_last_ms
+    type: uint32_t
+    initial_value: "0"
+  - id: p1p2_cop_heat_wh
+    type: float
+    initial_value: "0.0"
+  - id: p1p2_cop_elec_wh
+    type: float
+    initial_value: "0.0"
+  - id: p1p2_cop_running
+    type: bool
+    initial_value: "false"
+
+sensor:
+  - platform: template
+    id: p1p2_cop_heat_w
+    name: "DHW heat output (estimated)"
+    icon: mdi:heat-wave
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      const float dt = id(p1p2_dhw_out).state - id(p1p2_dhw_return).state + ${p1p2_cop_delta_offset};
+      const float f = id(p1p2_dhw_flow).state;
+      if (!id(p1p2_dhw_active).state || std::isnan(dt) || std::isnan(f))
+        return NAN;
+      return f * dt * 69.77f;
+  - platform: template
+    id: p1p2_cop_elec_w
+    name: "DHW electrical power (estimated)"
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      const float c = id(p1p2_dhw_comp).state;
+      const float h = id(p1p2_dhw_buh).state;
+      if (!id(p1p2_dhw_active).state || std::isnan(c) || std::isnan(h))
+        return NAN;
+      return c * ${p1p2_cop_compressor_factor} + h * ${p1p2_cop_heater_factor};
+  - platform: template
+    name: "DHW COP (estimated)"
+    icon: mdi:heat-pump
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 30s
+    # Instantaneous: swings during the first minutes of a cycle.
+    lambda: |-
+      const float p = id(p1p2_cop_elec_w).state;
+      const float q = id(p1p2_cop_heat_w).state;
+      if (std::isnan(p) || std::isnan(q) || p < 300.0f)
+        return NAN;
+      return q / p;
+  # Totals of the last finished cycle (from the start of heating to its end).
+  - platform: template
+    id: p1p2_cop_cycle_heat
+    name: "DHW last cycle heat (estimated)"
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 2
+    update_interval: never
+  - platform: template
+    id: p1p2_cop_cycle_elec
+    name: "DHW last cycle electricity (estimated)"
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 2
+    update_interval: never
+  - platform: template
+    id: p1p2_cop_cycle
+    name: "DHW last cycle COP (estimated)"
+    icon: mdi:heat-pump
+    accuracy_decimals: 2
+    state_class: measurement
+    update_interval: never
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          const uint32_t last = id(p1p2_cop_last_ms);
+          id(p1p2_cop_last_ms) = now;
+          const bool active = id(p1p2_dhw_active).state;
+          if (active && last != 0) {
+            const float h = float(now - last) / 3600000.0f;
+            const float q = id(p1p2_cop_heat_w).state;
+            const float e = id(p1p2_cop_elec_w).state;
+            if (!std::isnan(q) && !std::isnan(e)) {
+              id(p1p2_cop_heat_wh) += q * h;
+              id(p1p2_cop_elec_wh) += e * h;
+            }
+            id(p1p2_cop_running) = true;
+          }
+          if (!active && id(p1p2_cop_running)) {
+            id(p1p2_cop_running) = false;
+            id(p1p2_cop_cycle_heat).publish_state(id(p1p2_cop_heat_wh) / 1000.0f);
+            id(p1p2_cop_cycle_elec).publish_state(id(p1p2_cop_elec_wh) / 1000.0f);
+            if (id(p1p2_cop_elec_wh) >= 20.0f)
+              id(p1p2_cop_cycle).publish_state(id(p1p2_cop_heat_wh) / id(p1p2_cop_elec_wh));
+            id(p1p2_cop_heat_wh) = 0.0f;
+            id(p1p2_cop_elec_wh) = 0.0f;
+          }

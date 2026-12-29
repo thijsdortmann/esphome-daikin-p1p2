@@ -1,0 +1,69 @@
+# daikin_p1p2 transmit package: answers the main controller and allows
+# whitelisted parameter writes. Use together with madoka.yaml: on its own it answers
+# at F0, where an Altherma 3 did not accept writes. Needs TX enable (RST) wired;
+# without it no reply has an echo and transmission disables itself. Kill switch below.
+daikin_p1p2:
+  tx_enable: true
+  # Nothing is sent after flashing until "P1P2 transmit allowed" is switched on.
+  tx_start_off: true
+  tx_address: 0xF0
+  poll_reply_delay: 100ms
+  reply_delay: 25500us
+  tx_replies:
+    name: "P1P2 TX replies"
+  tx_errors:
+    name: "P1P2 TX errors"
+  # The DIN capture check from the self-test keeps running in transmit mode.
+  self_test_ok:
+    name: "P1P2 self-test OK"
+    disabled_by_default: true
+  self_test_failed:
+    name: "P1P2 self-test failed"
+    disabled_by_default: true
+
+api:
+  actions:
+    # One room heating setpoint write (Developer tools > Actions:
+    # esphome.<device>_p1p2_set_room_heating_setpoint). Whitelisted 12.0–30.0 °C;
+    # write budget and confirmation in the firmware.
+    - action: p1p2_set_room_heating_setpoint
+      variables:
+        setpoint: float
+      then:
+        - lambda: |-
+            id(p1p2).queue_write(0x36, 0x0000, (int32_t) lroundf(setpoint * 10.0f));
+
+number:
+  # Weather-curve deviation for heating, main zone (36/0008, the HomeHub's
+  # Modbus register 54): one write per change, with the write budget, confirmed
+  # via 000014 byte 8. Shows the MMI's current value. Works with [8-05]
+  # modulation on, where the MMI and Onecta show the LWT as read-only
+  # (+1 raised the LWT setpoint 25 -> 26 °C within 4 s).
+  - platform: template
+    name: "LWT offset"
+    icon: mdi:thermometer-plus
+    unit_of_measurement: °C
+    min_value: -10
+    max_value: 10
+    step: 1
+    mode: box
+    update_interval: 10s
+    lambda: return id(p1p2).lwt_deviation();
+    set_action:
+      - lambda: id(p1p2).set_lwt_deviation(x);
+
+switch:
+  # Kill switch for transmission. Off is persisted across reboots, and so is an
+  # automatic disable (error budget used up, or another device on F0).
+  - platform: template
+    name: "P1P2 transmit allowed"
+    entity_category: config
+    icon: mdi:transmission-tower-export
+    # Default restore mode would switch it off at every boot (stored as
+    # "disabled"): let the firmware keep its own state.
+    restore_mode: DISABLED
+    lambda: return id(p1p2).is_tx_allowed();
+    turn_on_action:
+      - lambda: id(p1p2).set_tx_allowed(true);
+    turn_off_action:
+      - lambda: id(p1p2).set_tx_allowed(false);

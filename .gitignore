@@ -1,0 +1,9 @@
+.esphome/
+secrets.yaml
+captures/
+__pycache__/
+.DS_Store
+/firmware/test/test_decoder
+/firmware/test/test_encoder
+/firmware/test/test_values
+*.dSYM/

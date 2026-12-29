@@ -1,0 +1,132 @@
+# daikin_p1p2 base package: receiver, packet log, bus counters and the
+# space-heating/cooling values. Board, network and API go in the device YAML.
+# Every value under daikin_p1p2 is optional: drop one with `key: !remove` in the
+# device YAML (see firmware/README.md "Packages").
+substitutions:
+  p1p2_rx_pin: "33"
+  p1p2_tx_pin: "32"
+  p1p2_tx_enable_pin: "4"
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/thijsdortmann/esphome-daikin-p1p2
+      ref: main
+      path: firmware/components
+    components: [daikin_p1p2]
+
+logger:
+  # Raw packets: INFO (good) / WARN (bad). Set to WARN to keep only bad packets.
+  logs:
+    p1p2.raw: INFO
+
+daikin_p1p2:
+  id: p1p2
+  rx_pin: ${p1p2_rx_pin}
+  tx_pin: ${p1p2_tx_pin}
+  tx_enable_pin: ${p1p2_tx_enable_pin}
+  update_interval: 10s
+
+  # Bus health (diagnostic). "P1P2 bus errors" is the one to alert on; the
+  # breakdown is there when needed (disabled by default).
+  packets:
+    name: "P1P2 packets"
+  bus_errors:
+    name: "P1P2 bus errors"
+  crc_errors:
+    name: "P1P2 CRC errors"
+    disabled_by_default: true
+  parity_errors:
+    name: "P1P2 parity errors"
+    disabled_by_default: true
+  framing_errors:
+    name: "P1P2 framing errors"
+    disabled_by_default: true
+  overflow_errors:
+    name: "P1P2 overflow errors"
+    disabled_by_default: true
+  noise:
+    name: "P1P2 noise events"
+    disabled_by_default: true
+  dropped:
+    name: "P1P2 dropped records"
+    disabled_by_default: true
+
+  # Decoded values (hbs_values.h).
+  leaving_water_temperature:
+    name: "Leaving water temperature"
+  leaving_water_temperature_before_backup_heater:
+    name: "Leaving water temperature before backup heater"
+  return_water_temperature:
+    name: "Return water temperature"
+  outdoor_temperature:
+    name: "Outdoor temperature"
+  outdoor_temperature_averaged:
+    name: "Outdoor temperature (averaged)"
+    entity_category: diagnostic
+    disabled_by_default: true
+  outdoor_coil_temperature:
+    name: "Outdoor coil temperature"
+    entity_category: diagnostic
+  room_temperature:
+    name: "Room temperature (as seen by indoor unit)"
+    entity_category: diagnostic
+  refrigerant_temperature:
+    name: "Refrigerant temperature"
+    entity_category: diagnostic
+  flow:
+    name: "Water flow"
+  room_heating_setpoint:
+    name: "Room heating setpoint"
+  room_cooling_setpoint:
+    name: "Room cooling setpoint"
+  leaving_water_setpoint:
+    name: "Leaving water setpoint"
+  compressor_power:
+    name: "Compressor power"
+  compressor_current:
+    name: "Compressor current"
+    entity_category: diagnostic
+  backup_heater_power:
+    name: "Backup heater power"
+  backup_heater_current:
+    name: "Backup heater current"
+    entity_category: diagnostic
+  heating_on:
+    name: "Space heating on"
+  cooling_on:
+    name: "Space cooling on"
+  cooling_mode:
+    name: "Cooling mode selected"
+    entity_category: diagnostic
+  defrost:
+    name: "Defrost"
+  compressor:
+    name: "Compressor"
+  backup_heater_step_1:
+    name: "Backup heater step 1"
+  backup_heater_step_2:
+    name: "Backup heater step 2"
+  circulation_pump:
+    name: "Circulation pump"
+    entity_category: diagnostic
+  # Unit counters (4000B8), updated every ~2.5 h. DHW counters: dhw.yaml.
+  energy_consumed_backup_heater_heating:
+    name: "Energy consumed backup heater heating"
+  energy_consumed_compressor_heating:
+    name: "Energy consumed compressor heating"
+  energy_consumed_compressor_cooling:
+    name: "Energy consumed compressor cooling"
+  energy_consumed_total:
+    name: "Energy consumed total"
+  energy_produced_heating:
+    name: "Energy produced heating"
+  energy_produced_cooling:
+    name: "Energy produced cooling"
+  energy_produced_total:
+    name: "Energy produced total"
+
+sensor:
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic

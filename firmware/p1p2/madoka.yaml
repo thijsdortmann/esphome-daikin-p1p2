@@ -1,0 +1,57 @@
+# daikin_p1p2 Madoka emulation package: answers at F1 in
+# place of the Madoka (BRC1HHDA) and sends a room temperature. Use together with
+# transmit.yaml (this file overrides its address and timing). ONLY with the
+# Madoka removed from the bus; procedure in firmware/README.md.
+#
+# The device YAML lists the room temperature sources, best first; the first
+# usable one is sent (unavailable in HA, HA link down, or older than max_age =
+# unusable; a reading outside 5-35 °C or a jump of more than 1.5 °C puts that
+# source on hold for 60 min). With none usable: room_temperature_fallback (heating only: setpoint
+# - 1.0 while the compressor is off, so the unit starts; setpoint - 0.5 while it
+# runs, so it keeps running), or a fixed room_temperature_default, else 0x8000
+# ("no reading"):
+#
+#   sensor:
+#     - platform: homeassistant
+#       id: room_t_1
+#       entity_id: sensor.living_room_temperature
+#       internal: true
+#     - platform: homeassistant
+#       id: room_t_2
+#       entity_id: sensor.hallway_temperature
+#       internal: true
+#   daikin_p1p2:
+#     room_temperature_sources:
+#       - sensor: room_t_1
+#         label: Living room
+#         max_age: 30min        # updates every few minutes
+#       - sensor: room_t_2  # only reports changes: no max_age
+#         label: Hallway
+#     room_temperature_offset: 1.0   # if [2-0A] on the unit is -1.0
+#     room_temperature_fallback:
+#       idle_below_setpoint: 1.0
+#       running_below_setpoint: 0.5
+daikin_p1p2:
+  tx_address: 0xF1
+  # Answer the MMI's first poll after power-up (it sends the sync right then).
+  claim_unanswered_polls: 0
+  claim_settle: 0s
+  # Inside the Madoka's own 25.0–30.4 ms; a Madoka still on the bus usually
+  # starts first, so carrier sense cancels ours and transmission disables itself.
+  reply_delay: 28ms
+  poll_reply_delay: 28ms
+  room_temperature_sent:
+    name: "Room temperature sent"
+    entity_category: diagnostic
+  room_temperature_source_active:
+    name: "Room temperature source"
+
+# The room thermostat as the indoor unit sees it: room temperature, mode
+# (off / heat / cool), the setpoint of that mode, and what the unit is doing
+# (idle / heating / cooling / defrosting). Changes are written with the
+# parent's write budget: setpoint 36/0000 or 36/0001 (coalesced over 4 s),
+# on/off 35/0031, heat/cool 3A/004E. Cooling bits and the on/off and mode
+# writes are not verified.
+climate:
+  - platform: daikin_p1p2
+    name: "Room thermostat"

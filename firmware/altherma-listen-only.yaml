@@ -1,0 +1,54 @@
+# Listen only: start here. Works next to an existing room thermostat and never
+# transmits: TX enable (RST) and DIN are held high.
+#
+# Board: Olimex ESP32-PoE-ISO (WROOM) with a MAX22088 transceiver.
+#   GPIO33 <- DOUT    GPIO32 -> DIN    GPIO4 -> RST
+# For another classic ESP32 board, change esp32/ethernet (or use wifi) and the
+# p1p2_*_pin substitutions.
+
+substitutions:
+  p1p2_rx_pin: "33"
+  p1p2_tx_pin: "32"
+  p1p2_tx_enable_pin: "4"
+
+packages:
+  p1p2:
+    url: https://github.com/thijsdortmann/esphome-daikin-p1p2
+    ref: main
+    files:
+      - firmware/p1p2/base.yaml
+      # A unit with a hot water tank:
+      # - firmware/p1p2/dhw.yaml
+
+esphome:
+  name: altherma-p1p2
+  friendly_name: Altherma P1P2
+
+esp32:
+  board: esp32-poe-iso
+  framework:
+    type: esp-idf
+
+ethernet:
+  type: LAN8720
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  clk:
+    pin: GPIO17
+    mode: CLK_OUT
+  phy_addr: 0
+  power_pin: GPIO12
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# Drop a value you don't want:
+# daikin_p1p2:
+#   outdoor_temperature_averaged: !remove

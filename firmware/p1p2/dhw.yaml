@@ -1,0 +1,32 @@
+# daikin_p1p2 DHW package: for a unit with a domestic hot water tank.
+# Verified on a Multi+ tank (CKHWS230) over DHW cycles. DHW on and DHW heating active
+# differ from P1P2MQTT's E-series doc.
+daikin_p1p2:
+  dhw_temperature:
+    name: "DHW tank lower temperature"
+  # Second tank sensor, higher in the tank than dhw_temperature (likely R8T).
+  dhw_upper_temperature:
+    name: "DHW tank upper temperature"
+  # Heating-circuit water pressure (400013 b6), published on change.
+  water_pressure:
+    name: "Water pressure"
+  dhw_setpoint:
+    name: "DHW setpoint"
+  # What the unit heats the tank to: the setpoint, or 60 during a disinfection
+  # run.
+  dhw_target_temperature:
+    name: "DHW target temperature"
+  dhw_on:
+    name: "DHW on"
+  dhw_tank_power:
+    name: "DHW tank power"
+  dhw_active:
+    name: "DHW heating active"
+  dhw_disinfection:
+    name: "DHW disinfection active"
+  energy_consumed_backup_heater_dhw:
+    name: "Energy consumed backup heater DHW"
+  energy_consumed_compressor_dhw:
+    name: "Energy consumed compressor DHW"
+  energy_produced_dhw:
+    name: "Energy produced DHW"
