@@ -398,6 +398,39 @@ static void test_claim(const char *path) {
   CHECK(h.claimed() && !h.conflict(), "no new claim after restart");
 }
 
+// Our own reply, late after a flash write: recorded on an Altherma 3 about 60 s
+// after boot, 58.8 ms late. It was once taken for another device's.
+static void test_late_echo() {
+  const auto reply = hex("40F23200000000000000000000000000000000CB");
+  auto other = reply;
+  other[5] ^= 0x01;
+  const auto next = hex("00F030010100000D0400000A010101001773");
+  const int64_t t = 60147000;
+  auto echo = [&](const std::vector<uint8_t> &p, int64_t off, bool valid = true) {
+    return classify_echo(p.data(), p.size(), valid, t + off, reply.data(), reply.size(), t);
+  };
+  CHECK(echo(reply, 0) == Echo::OK, "on time");
+  CHECK(echo(reply, -2900) == Echo::OK && echo(reply, 2900) == Echo::OK, "within the window");
+  CHECK(echo(reply, 0, false) == Echo::DAMAGED, "damaged");
+  CHECK(echo(other, 0) == Echo::DAMAGED, "other bytes on time");
+  CHECK(echo(reply, 58804) == Echo::LATE, "58.8 ms late");
+  CHECK(echo(other, 58804) == Echo::MISSING, "another device's reply");
+  CHECK(echo(reply, 58804, false) == Echo::MISSING, "late and damaged");
+  CHECK(echo(reply, 250000) == Echo::MISSING, "too late to be ours");
+  CHECK(echo(reply, -10000) == Echo::NOT_YET, "before our reply");
+  CHECK(echo(next, 100000) == Echo::MISSING, "next request");
+
+  // A late echo keeps the address; the same packet without a reply of ours does not.
+  const auto poll = hex("00F2300100000000010000000000000000C1");
+  AddressClaim a(0xF2, 0, 0), b(0xF2, 0, 0);
+  a.on_packet(poll.data(), poll.size(), t - 300000, 1000, false);
+  b.on_packet(poll.data(), poll.size(), t - 300000, 1000, false);
+  a.on_packet(reply.data(), reply.size(), t + 58804, 86797, true);
+  b.on_packet(reply.data(), reply.size(), t + 58804, 86797, false);
+  CHECK(a.claimed() && !a.conflict(), "late echo released the address");
+  CHECK(!b.claimed() && b.conflict(), "another device was not noticed");
+}
+
 // Kill-switch state at boot.
 static void test_tx_boot() {
   CHECK(tx_boot_state(true, false, true) == TXB_ON_SAVED, "saved on");
@@ -527,6 +560,7 @@ int main(int argc, char **argv) {
   test_homehub();
   test_dhw_write();
   test_tx_boot();
+  test_late_echo();
   if (failures) {
     printf("%d FAILURES\n", failures);
     return 1;

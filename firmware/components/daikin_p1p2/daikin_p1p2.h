@@ -284,7 +284,6 @@ class DaikinP1P2 : public PollingComponent
   hbs::AddressClaim *claim_{nullptr};
   uint8_t hh_address_{0};  // 0 = no HomeHub emulation
   hbs::AddressClaim *hh_claim_{nullptr};
-  uint8_t tx_reply_addr_{0};  // address of the reply awaiting its echo
   volatile bool tx_paused_{false};
   // Smart Grid: wanted (main loop) vs sent (RX task).
   std::atomic<uint8_t> sg_want_mode_{0};

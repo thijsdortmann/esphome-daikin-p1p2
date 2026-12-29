@@ -42,7 +42,7 @@ It transmits only when all of these hold:
 1. `tx_enable: true`, set by the transmitting packages, and RST is connected.
 2. **P1P2 transmit allowed** is on. It starts off, and its state survives a reboot.
 3. The error budget is at least 2. It starts at 10 and gains 1 an hour, up to 20. A
-   missing or damaged echo, or bus activity just before a reply, costs 1. Below 2 it
+   missing, late or damaged echo, or bus activity just before a reply, costs 1. Below 2 it
    switches itself off until you switch it on again.
 4. The address is free. Another device answering on it switches transmission off.
 

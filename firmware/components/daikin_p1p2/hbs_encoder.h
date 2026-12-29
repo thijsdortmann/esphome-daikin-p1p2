@@ -75,6 +75,21 @@ TxBoot tx_boot_state(bool saved, bool saved_disabled, bool start_off);
 inline bool tx_boot_allowed(TxBoot b) { return b == TXB_ON_SAVED || b == TXB_ON_DEFAULT; }
 const char *tx_boot_str(TxBoot b);
 
+// Is a received packet the echo of the reply we planned to start at `planned_us`?
+// A flash write stalls the CPU for tens of ms, so our own reply can start, or be
+// timestamped, late. The same bytes a bit too late are ours, not another device's.
+enum class Echo : uint8_t {
+  NOT_YET,  // a packet from before our reply
+  OK,       // on time, as sent
+  DAMAGED,  // on time, but not what we sent
+  LATE,     // as sent, but late
+  MISSING,  // something else came: our reply never appeared
+};
+static const int64_t ECHO_WINDOW_US = 3000;
+static const int64_t ECHO_LATE_MAX_US = 200000;
+Echo classify_echo(const uint8_t *data, size_t len, bool valid, int64_t start_us, const uint8_t *reply,
+                   size_t reply_len, int64_t planned_us);
+
 // Decides when an auxiliary address is free to use, from the bus traffic.
 // Feed every decoded, error-free packet in order. Rules:
 //  - claimed after `threshold` consecutive polls 00<addr>30 that nobody answered;
