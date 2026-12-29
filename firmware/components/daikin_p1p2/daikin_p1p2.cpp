@@ -33,6 +33,8 @@ static const char *const TAG_RAW = "p1p2.raw";
 
 // RMT counts at 1 MHz: one tick per microsecond.
 static constexpr uint32_t RMT_RESOLUTION_HZ = 1000000;
+// Longest time between planning a reply and handing it to the RMT.
+static constexpr int64_t TX_MAX_HELD_US = 2000;
 // 9600 baud bit period in ticks x 1000.
 static constexpr uint32_t BIT_TICKS_X1000 = 104167;
 
@@ -1064,18 +1066,24 @@ void DaikinP1P2::tx_check_echo_(const PacketRecord &rec) {
 
   bool own = false;
   if (this->tx_awaiting_echo_) {
-    const bool echo_slot = p.len >= 3 && p.data[0] == 0x40 && p.data[1] == this->tx_reply_addr_ &&
-                           std::abs(rec.start_us - this->tx_start_us_) < 3000;
+    const hbs::Echo echo = hbs::classify_echo(p.data, p.len, p.errors == hbs::ERR_NONE, rec.start_us,
+                                              this->st_reply_, this->st_reply_len_, this->tx_start_us_);
     if (this->tx_cancelled_) {
       this->tx_awaiting_echo_ = false;
       this->tx_cancel_count_++;
       this->sg_finish_packet_(false);
       this->tx_error_("bus activity during the lead-in, reply cancelled");
-    } else if (echo_slot) {
+    } else if (echo == hbs::Echo::LATE) {
+      // Ours, so not a conflict, but the unit may have stopped waiting for it.
       own = true;
       this->tx_awaiting_echo_ = false;
-      if (p.errors == hbs::ERR_NONE && p.len == this->st_reply_len_ &&
-          memcmp(p.data, this->st_reply_, p.len) == 0) {
+      this->tx_late_++;
+      this->sg_finish_packet_(false);
+      this->tx_error_("our reply came late");
+    } else if (echo == hbs::Echo::OK || echo == hbs::Echo::DAMAGED) {
+      own = true;
+      this->tx_awaiting_echo_ = false;
+      if (echo == hbs::Echo::OK) {
         this->tx_echo_ok_++;
         this->sg_finish_packet_(true);
       } else {
@@ -1083,7 +1091,7 @@ void DaikinP1P2::tx_check_echo_(const PacketRecord &rec) {
         this->sg_finish_packet_(false);
         this->tx_error_("echo differs from what we sent (collision?)");
       }
-    } else if (rec.start_us > this->tx_start_us_ + 3000) {
+    } else if (echo == hbs::Echo::MISSING) {
       this->tx_awaiting_echo_ = false;
       this->tx_echo_err_++;
       this->sg_finish_packet_(false);
@@ -1300,7 +1308,8 @@ void DaikinP1P2::st_on_packet_(const PacketRecord &rec) {
   const int64_t req_end = rec.start_us + int64_t(p.duration);
   this->st_target_us_ = req_end + int64_t(delay_us);
   // Subtract the learned start latency of the RMT transmission (see st_evaluate_()).
-  const int64_t lead = this->st_target_us_ - esp_timer_get_time() - this->st_lat_comp_us_;
+  const int64_t lead_from_us = esp_timer_get_time();
+  const int64_t lead = this->st_target_us_ - lead_from_us - this->st_lat_comp_us_;
   if (lead < 500) {
     this->st_late_++;
     if (txmode)
@@ -1333,7 +1342,6 @@ void DaikinP1P2::st_on_packet_(const PacketRecord &rec) {
     this->tx_cancelled_ = false;
     this->tx_start_us_ = this->st_target_us_;
     this->tx_type_ = p.data[2];
-    this->tx_reply_addr_ = req_addr;
     gpio_ll_set_level(&GPIO, this->tx_enable_pin_, 0);
     this->tx_lead_active_ = true;
     gpio_intr_enable(static_cast<gpio_num_t>(this->rx_pin_));
@@ -1353,6 +1361,18 @@ void DaikinP1P2::st_on_packet_(const PacketRecord &rec) {
     return;
   }
   if (txmode) {
+    // A flash write (preferences, for example) can stall the CPU for tens of ms
+    // after the lead was calculated. The reply would then start late, on top of the
+    // unit's next request. No start bit seen yet: keep this one off the bus.
+    const int64_t held_us = esp_timer_get_time() - lead_from_us;
+    if (held_us > TX_MAX_HELD_US && this->tx_lead_active_) {
+      this->rst_off_();
+      this->tx_lead_active_ = false;
+      gpio_intr_disable(static_cast<gpio_num_t>(this->rx_pin_));
+      this->tx_late_++;
+      ESP_LOGW(TAG, "Reply dropped: it would have been %" PRId32 " ms late", int32_t(held_us / 1000));
+      return;
+    }
     this->tx_awaiting_echo_ = true;
     this->tx_replies_++;
     this->sg_tx_inflight_ = sg_packet;
@@ -1465,8 +1485,9 @@ void DaikinP1P2::st_evaluate_() {
   const int32_t delay_err = delay - int32_t(this->st_delay_used_us_);
   const bool delay_ok = np > 0 && std::abs(delay_err) <= 200;
   // Learn the start latency (rmt_transmit() to the start of the lead-in) from
-  // correctly decoded replies; gain 1/4, clamped to a sane range.
-  if (np > 0 && out.errors == hbs::ERR_NONE) {
+  // correctly decoded replies; gain 1/4, clamped to a sane range. A reply held up
+  // by a flash write says nothing about the latency.
+  if (np > 0 && out.errors == hbs::ERR_NONE && std::abs(delay_err) <= 3000) {
     int32_t comp = this->st_lat_comp_us_ + delay_err / 4;
     this->st_lat_comp_us_ = comp < 0 ? 0 : (comp > 2000 ? 2000 : comp);
   }

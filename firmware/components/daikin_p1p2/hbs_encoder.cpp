@@ -254,6 +254,18 @@ static bool is_restart_packet(const uint8_t *d, size_t len) {
   return false;
 }
 
+Echo classify_echo(const uint8_t *data, size_t len, bool valid, int64_t start_us, const uint8_t *reply,
+                   size_t reply_len, int64_t planned_us) {
+  const int64_t off = start_us - planned_us;
+  const bool same = valid && len == reply_len && memcmp(data, reply, len) == 0;
+  const bool our_address = len >= 3 && reply_len >= 3 && data[0] == 0x40 && data[1] == reply[1];
+  if (our_address && off > -ECHO_WINDOW_US && off < ECHO_WINDOW_US)
+    return same ? Echo::OK : Echo::DAMAGED;
+  if (off <= ECHO_WINDOW_US)
+    return Echo::NOT_YET;
+  return same && off <= ECHO_LATE_MAX_US ? Echo::LATE : Echo::MISSING;
+}
+
 void AddressClaim::on_packet(const uint8_t *d, size_t len, int64_t now_us, int32_t gap_us, bool own) {
   if (len < 3)
     return;

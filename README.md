@@ -77,8 +77,8 @@ Then, if you want more:
   Read [Replacing the Madoka](firmware/README.md#replacing-the-madoka) first.
 - [`firmware/multiplus.yaml`](firmware/multiplus.yaml): Multi+ hot water tank.
 
-Needs ESPHome 2026.10 or newer. My boards run on 2026.10 and 2026.11. It compiles on
-2026.12, which has a new major ESP-IDF version, but I haven't run that yet.
+Needs ESPHome 2026.10 or newer. My tank board runs on 2026.12, which has a new major
+ESP-IDF version. The heat pump board still uses the older ESP-IDF 5.5.
 
 ## More
 
