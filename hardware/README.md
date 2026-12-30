@@ -74,10 +74,10 @@ The isolation keeps the bus floating. It is not a safety barrier for mains volta
 
 ![The base with the boards in it](images/enclosure.jpg)
 
-36 x 156.5 x 41 mm, 182.5 mm long with the wall tabs. Print both STL files as they are,
-no supports needed. The screws go straight into the plastic: four through the carrier
-at the J3 end and four through the sides into the lid. There is no opening for USB, so
-flash the board once before you close it.
+I use this one myself and it fits well. 36 x 156.5 x 41 mm, 182.5 mm long with the wall
+tabs. Print both STL files as they are, no supports needed. The screws go straight into
+the plastic: four through the carrier at the J3 end and four through the sides into the
+lid. There is no opening for USB, so flash the board once before you close it.
 
 ## License
 
