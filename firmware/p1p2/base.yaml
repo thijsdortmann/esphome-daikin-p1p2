@@ -1,7 +1,7 @@
 # daikin_p1p2 base package: receiver, packet log, bus counters and the
 # space-heating/cooling values. Board, network and API go in the device YAML.
 # Every value under daikin_p1p2 is optional: drop one with `key: !remove` in the
-# device YAML (see firmware/README.md "Packages").
+# device YAML (see firmware/README.md).
 substitutions:
   # Version of the component. Set it to the same ref as your packages to pin both.
   p1p2_ref: main

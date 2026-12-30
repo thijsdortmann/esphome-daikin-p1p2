@@ -70,8 +70,8 @@ On the unit, `[C-07]` must be 2 (room thermostat control). If `[2-0A]` (room sen
 offset) is not 0, set it to 0 or correct for it with `room_temperature_offset`.
 
 1. Flash with **P1P2 transmit allowed** off. The Madoka can stay connected.
-2. Turn off the breaker and disconnect the Madoka.
-3. Switch **P1P2 transmit allowed** on. The board needs its own power for this.
+2. Turn off the breaker and disconnect the Madoka. On my board, fit jumper JP1.
+3. Switch **P1P2 transmit allowed** on.
 4. Turn the breaker on. The board answers the first poll, after about 16 seconds.
 5. Check that there is no U8 error, and that **Room temperature (as seen by indoor
    unit)** follows your sensor.
@@ -160,7 +160,11 @@ Madoka's byte for byte.
 
 ## Nothing received?
 
-- **P1P2 packets** and **P1P2 noise events** both 0: check DOUT and the RX pin. On
-  WROVER boards from Olimex, GPIO33 is also the I2C clock (SCL) on the UEXT connector.
-- Only noise: check the wiring and polarity of DOUT.
+The noise, framing and parity counters are disabled by default. Enable them in Home
+Assistant first.
+
+- **P1P2 packets** and **P1P2 noise events** both 0: check the P1/P2 wires, DOUT and the
+  RX pin. On an Olimex with a WROVER module, don't connect anything to I2C on UEXT.
+- Only noise: check the RX pin. If you made your own board, also check the wiring and
+  polarity of DOUT.
 - Many framing or parity errors, with pulses far from 52 us: poor signal.

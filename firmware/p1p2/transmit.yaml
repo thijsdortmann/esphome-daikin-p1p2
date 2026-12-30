@@ -54,7 +54,7 @@ number:
 
 switch:
   # Kill switch for transmission. Off is persisted across reboots, and so is an
-  # automatic disable (error budget used up, or another device on F0).
+  # automatic disable (error budget used up, or another device on our address).
   - platform: template
     name: "P1P2 transmit allowed"
     entity_category: config
