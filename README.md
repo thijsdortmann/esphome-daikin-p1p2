@@ -57,8 +57,6 @@ printable enclosure are in [`hardware/`](hardware/README.md). It is based on
 [hb-bob](https://github.com/gregdavill/daikin-esp/tree/main/pcb/hb-bob) by Greg Davill,
 a MAX22088 breakout. I haven't tested the original hb-bob with this firmware.
 
-Don't power the ESP32 from the bus.
-
 ## Setup
 
 1. Copy [`firmware/altherma-listen-only.yaml`](firmware/altherma-listen-only.yaml)
