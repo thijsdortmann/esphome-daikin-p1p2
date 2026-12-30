@@ -52,8 +52,8 @@ product, it can cause errors on the unit, and you use it at your own risk.
 RST needs a pull-up, so the transmitter stays off while the ESP32 starts. Leave
 GPIO4 disconnected and nothing can be sent at all.
 
-My board has all of this and plugs into the Olimex. The design files, a parts list and a
-printable enclosure are in [`hardware/`](hardware/README.md). It is based on
+My board has the MAX22088 and the pull-up, and plugs into the Olimex. GPIO4 is connected
+with jumper JP1. The design files, a parts list and a printable enclosure are in [`hardware/`](hardware/README.md). It is based on
 [hb-bob](https://github.com/gregdavill/daikin-esp/tree/main/pcb/hb-bob) by Greg Davill,
 a MAX22088 breakout. I haven't tested the original hb-bob with this firmware.
 
