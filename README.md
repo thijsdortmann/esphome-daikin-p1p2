@@ -52,13 +52,10 @@ product, it can cause errors on the unit, and you use it at your own risk.
 RST needs a pull-up, so the transmitter stays off while the ESP32 starts. Leave
 GPIO4 disconnected and nothing can be sent at all.
 
-My board is based on [hb-bob](https://github.com/gregdavill/daikin-esp/tree/main/pcb/hb-bob)
-by Greg Davill, a MAX22088 breakout. My version plugs into the Olimex. I haven't
-tested the original hb-bob with this firmware.
-
-**The board files are not in this repo.** hb-bob has no license yet, so I can't share
-a design based on it. I've [asked Greg](https://github.com/gregdavill/daikin-esp/issues/20)
-to add one, and will add my version if the license allows it.
+My board has all of this and plugs into the Olimex. The design files, a parts list and a
+printable enclosure are in [`hardware/`](hardware/README.md). It is based on
+[hb-bob](https://github.com/gregdavill/daikin-esp/tree/main/pcb/hb-bob) by Greg Davill,
+a MAX22088 breakout. I haven't tested the original hb-bob with this firmware.
 
 Don't power the ESP32 from the bus.
 
@@ -83,6 +80,7 @@ ESP-IDF version. The heat pump board still uses the older ESP-IDF 5.5.
 ## More
 
 - [`firmware/README.md`](firmware/README.md): packages, options, safety limits, captures, tests
+- [`hardware/README.md`](hardware/README.md): the board, ordering, assembly, enclosure
 - [`docs/protocol.md`](docs/protocol.md): what I found out about the bus
 
 ## Thanks
@@ -100,5 +98,8 @@ These were used for facts about the protocol. The code here is written from scra
 
 ## License
 
-Copyright (C) 2026 Thijs Dortmann. GPLv3, see [`LICENSE`](LICENSE). This covers the
-firmware, not the board.
+Copyright (C) 2026 Thijs Dortmann.
+
+- Firmware and everything else outside `hardware/`: GPLv3, see [`LICENSE`](LICENSE).
+- `hardware/`: CERN-OHL-P-2.0, see [`hardware/LICENSE`](hardware/LICENSE). The board is
+  based on hb-bob, Copyright 2024-2026 Greg Davill and contributors, same license.
