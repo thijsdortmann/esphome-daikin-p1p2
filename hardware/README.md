@@ -30,8 +30,10 @@ October 2026:
 
 ## Order
 
-You need a **WROOM** version of the Olimex, such as the ESP32-PoE-ISO-IND. On the WROVER
-version GPIO33 is used for something else.
+Use an Olimex with a **WROOM** module, such as the ESP32-PoE-ISO-IND. Versions with a
+WROVER module are not supported. Their PSRAM takes up GPIO16, so Olimex moved the I2C
+clock (SCL) to GPIO33, which this board uses to receive. The Ethernet clock is also on a
+different pin: GPIO0 instead of GPIO17.
 
 At JLCPCB, upload `p1p2-carrier-gerbers.zip`, 2 layers, 1.6 mm. For assembly choose
 Economic, top side, and upload the `bom` and `cpl` files. Check the placement preview
