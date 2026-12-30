@@ -160,7 +160,7 @@ Madoka's byte for byte.
 
 ## Nothing received?
 
-- **P1P2 packets** and **P1P2 noise events** both 0: check DOUT and the RX pin. On ESP32
-  WROVER boards from Olimex, GPIO33 is used for something else.
+- **P1P2 packets** and **P1P2 noise events** both 0: check DOUT and the RX pin. On
+  WROVER boards from Olimex, GPIO33 is also the I2C clock (SCL) on the UEXT connector.
 - Only noise: check the wiring and polarity of DOUT.
 - Many framing or parity errors, with pulses far from 52 us: poor signal.

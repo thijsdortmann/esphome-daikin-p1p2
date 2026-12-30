@@ -30,9 +30,14 @@ October 2026:
 
 ## Order
 
-Use an Olimex with a **WROOM** module, such as the ESP32-PoE-ISO-IND. Versions with a
-WROVER module are not supported. Their PSRAM takes up GPIO16, so Olimex moved the I2C
-clock (SCL) to GPIO33, which this board uses to receive.
+You need an Olimex ESP32-PoE-ISO. I use the ESP32-PoE-ISO-IND, which has a WROOM module.
+
+The WROVER version should work too, but I haven't tested it. Two things are different:
+
+- GPIO33, which this board uses to receive, is also the I2C clock (SCL) on the UEXT
+  connector, with a 2.2k pull-up. The isolator can drive that, but don't connect anything
+  to I2C on UEXT.
+- The Ethernet clock is on another pin. Change `clk: pin: GPIO17` to `GPIO0` in the YAML.
 
 At JLCPCB, upload `p1p2-carrier-gerbers.zip`, 2 layers, 1.6 mm. For assembly choose
 Economic, top side, and upload the `bom` and `cpl` files. Check the placement preview
